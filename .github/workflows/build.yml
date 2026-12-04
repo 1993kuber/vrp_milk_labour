@@ -32,6 +32,10 @@ jobs:
       - name: Create Android platform files
         run: flutter create --platforms=android --org com.vrp.milkshop .
 
+      - name: Auto-fix AndroidManifest package error
+        run: |
+          sed -i 's/package="com.vrp.milkshop"//g' android/app/src/main/AndroidManifest.xml
+
       - name: Build APK
         run: flutter build apk --release
 
