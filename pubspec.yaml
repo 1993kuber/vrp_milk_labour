@@ -1,24 +1,32 @@
-name: vrp_milk_labour
-description: VRP Milk Shop Labour App
-publish_to: 'none'
-version: 1.0.0+1
+name: Build Labour APK
 
-environment:
-  sdk: '>=3.2.0 <4.0.0'
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-dependencies:
-  flutter:
-    sdk: flutter
-  firebase_core: ^2.24.2
-  cloud_firestore: ^4.14.0
-  intl: ^0.19.0
-  permission_handler: ^11.1.0
-  background_sms: ^0.0.4
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^3.0.0
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-flutter:
-  uses-material-design: true
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vrp-labour-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
