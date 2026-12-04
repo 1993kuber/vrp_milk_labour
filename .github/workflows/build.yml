@@ -1,23 +1,42 @@
 name: Build Labour APK
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
-          flutter-version: '3.24.0'
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
           channel: 'stable'
-      - run: flutter pub get
-      - run: flutter create --platforms=android --org com.vrp.milkshop .
-      - run: flutter build apk --release
-      - uses: actions/upload-artifact@v7
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Create Android platform files
+        run: flutter create --platforms=android --org com.vrp.milkshop .
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: vrp_milk_labour_apk
+          name: release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
