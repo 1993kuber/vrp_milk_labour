@@ -39,6 +39,7 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
   String? activeCustomerId;
   Map<String, dynamic>? activeCustomerData;
   bool isExpanded = false;
+  bool isSaving = false;
 
   String literInput = '';
 
@@ -53,6 +54,17 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
 
   Future<void> _requestPermission() async {
     await Permission.sms.request();
+  }
+
+  double _parseRate(dynamic rawRate) {
+    if (rawRate is num) return rawRate.toDouble();
+    if (rawRate is String) return double.tryParse(rawRate) ?? 0.0;
+    return 0.0;
+  }
+
+  double _currentLiters() {
+    final normalized = literInput.startsWith('.') ? '0$literInput' : literInput;
+    return double.tryParse(normalized) ?? 0.0;
   }
 
   void _onKeypadPress(String val) {
@@ -71,210 +83,3 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
         literInput += val;
       }
     });
-  }
-
-  Future<void> _saveAndSendSMS() async {
-    if (activeCustomerId == null || activeCustomerData == null) return;
-
-    double liters = double.tryParse(literInput.startsWith('.') ? '0$literInput' : literInput) ?? 0;
-    if (liters <= 0) return;
-
-    final String docId = '${todayDate}_${activeCustomerId}_$session';
-    final docRef = FirebaseFirestore.instance.collection('milk_entries').doc(docId);
-
-    final existing = await docRef.get();
-    if (existing.exists) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('இவருக்கு ஏற்கனவே இந்த வேளைக்கு பில் போடப்பட்டுவிட்டது!'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    final double rate = (activeCustomerData!['rate'] as num).toDouble();
-    final double total = liters * rate;
-
-    await docRef.set({
-      'customerId': activeCustomerId,
-      'customerName': activeCustomerData!['name'],
-      'village': activeCustomerData!['village'],
-      'labourName': selectedLabour,
-      'session': session,
-      'liters': liters,
-      'rate': rate,
-      'total': total,
-      'date': todayDate,
-    });
-
-    final String? phone = activeCustomerData!['phone'];
-    if (phone != null && phone.trim().isNotEmpty) {
-      final String formattedDate = DateFormat('dd/MM/yyyy').format(DateTime.now());
-      final String customerName = activeCustomerData!['name'] ?? '';
-      
-      final String msg = "VRP MILK SHOP\n"
-          "$customerName - $formattedDate\n"
-          "$session பால்: $liters லிட்டர்\n"
-          "தொகை: ₹${total.toStringAsFixed(2)}\n"
-          "நன்றி!";
-
-      try {
-        await telephony.sendSms(
-          to: phone.trim(),
-          message: msg,
-          isMultipart: true,
-        );
-      } catch (_) {}
-    }
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${activeCustomerData!['name']} - $liters லிட்டர் சேமிக்கப்பட்டது! ✅'),
-        backgroundColor: Colors.green,
-      ),
-    );
-
-    setState(() {
-      literInput = '';
-      activeCustomerId = null;
-      activeCustomerData = null;
-      isExpanded = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('VRP MILK SHOP (லேபர்)', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.green[800],
-        foregroundColor: Colors.white,
-      ),
-      body: selectedLabour == null ? _buildLabourSelection() : _buildBillingFlow(),
-    );
-  }
-
-  Widget _buildLabourSelection() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('உங்களுடைய பெயரைத் தேர்ந்தெடுக்கவும்:', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 15),
-          Expanded(
-            child: ListView.builder(
-              itemCount: labours.length,
-              itemBuilder: (context, i) {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  elevation: 4,
-                  child: ListTile(
-                    title: Text(labours[i], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () => setState(() => selectedLabour = labours[i]),
-                  ),
-                );
-              },
-            ),
-          )
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBillingFlow() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('customers').where('labourName', isEqualTo: selectedLabour).snapshots(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        final docs = snapshot.data!.docs;
-
-        if (docs.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text('இந்த லேபருக்கு கஸ்டமர்கள் இல்லை!'),
-                const SizedBox(height: 10),
-                ElevatedButton(onPressed: () => setState(() => selectedLabour = null), child: const Text('திரும்பி செல்')),
-              ],
-            ),
-          );
-        }
-
-        final firstCust = docs.first;
-        final firstId = firstCust.id;
-        final firstData = firstCust.data() as Map<String, dynamic>;
-
-        return Column(
-          children: [
-            Container(
-              color: Colors.green[50],
-              padding: const EdgeInsets.all(8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('லேபர்: $selectedLabour', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  TextButton.icon(
-                    onPressed: () => setState(() {
-                      selectedLabour = null;
-                      activeCustomerId = null;
-                      activeCustomerData = null;
-                    }),
-                    icon: const Icon(Icons.logout),
-                    label: const Text('மாற்று'),
-                  )
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Card(
-                      color: Colors.green[100],
-                      child: ListTile(
-                        title: Text(firstData['name'] ?? '', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                        subtitle: Text(firstData['village'] ?? ''),
-                        trailing: Icon(isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 30),
-                        onTap: () => setState(() {
-                          isExpanded = !isExpanded;
-                          activeCustomerId = firstId;
-                          activeCustomerData = firstData;
-                        }),
-                      ),
-                    ),
-                    if (isExpanded)
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: docs.length - 1,
-                        itemBuilder: (context, i) {
-                          final c = docs[i + 1];
-                          final data = c.data() as Map<String, dynamic>;
-                          return Card(
-                            margin: const EdgeInsets.symmetric(vertical: 4),
-                            child: ListTile(
-                              title: Text(data['name'] ?? '', style: const TextStyle(fontSize: 18)),
-                              subtitle: Text(data['village'] ?? ''),
-                              onTap: () => setState(() {
-                                activeCustomerId = c.id;
-                                activeCustomerData = data;
-                                isExpanded = false;
-                              }),
-                            ),
-                          );
-                        },
-                      ),
-                    if (activeCustomerId != null) ...[
-                      const SizedBox(height: 20),
-                      Text('${activeCustomerData!['name']} - ${activeCustomerData!['village']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.green)),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
