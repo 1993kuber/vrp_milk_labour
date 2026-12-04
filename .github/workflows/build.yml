@@ -19,5 +19,5 @@ jobs:
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v5
         with:
-          name: vrp-milk-labour-apk
+          name: vrp_milk_labour_apk
           path: build/app/outputs/flutter-apk/app-release.apk
