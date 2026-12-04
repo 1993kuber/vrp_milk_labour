@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:background_sms/background_sms.dart';
+import 'package:telephony/telephony.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:intl/intl.dart';
 
@@ -33,6 +33,7 @@ class LabourHomeScreen extends StatefulWidget {
 }
 
 class _LabourHomeScreenState extends State<LabourHomeScreen> {
+  final Telephony telephony = Telephony.instance;
   final List<String> labours = ['வெற்றி', 'கணேசமூர்த்தி', 'அஜித்', 'அழகு'];
   String? selectedLabour;
   String? activeCustomerId;
@@ -85,7 +86,10 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
     if (existing.exists) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('இவருக்கு ஏற்கனவே இந்த வேளைக்கு பில் போடப்பட்டுவிட்டது!'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('இவருக்கு ஏற்கனவே இந்த வேளைக்கு பில் போடப்பட்டுவிட்டது!'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
@@ -107,15 +111,30 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
 
     final String? phone = activeCustomerData!['phone'];
     if (phone != null && phone.trim().isNotEmpty) {
-      final String msg = "VRP TRADERS, MILK SHOP\nபெயர்: ${activeCustomerData!['name']}\nதேதி: ${DateFormat('dd/MM/yyyy').format(DateTime.now())} ($session)\nபால்: $liters லிட்டர்\nவிலை: ₹$rate\nதொகை: ₹${total.toStringAsFixed(2)}\nநன்றி!";
+      final String formattedDate = DateFormat('dd/MM/yyyy').format(DateTime.now());
+      final String customerName = activeCustomerData!['name'] ?? '';
+      
+      final String msg = "VRP MILK SHOP\n"
+          "$customerName - $formattedDate\n"
+          "$session பால்: $liters லிட்டர்\n"
+          "தொகை: ₹${total.toStringAsFixed(2)}\n"
+          "நன்றி!";
+
       try {
-        await BackgroundSms.sendMessage(phoneNumber: phone, message: msg);
+        await telephony.sendSms(
+          to: phone.trim(),
+          message: msg,
+          isMultipart: true,
+        );
       } catch (_) {}
     }
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${activeCustomerData!['name']} - $liters லிட்டர் சேமிக்கப்பட்டது! ✅'), backgroundColor: Colors.green),
+      SnackBar(
+        content: Text('${activeCustomerData!['name']} - $liters லிட்டர் சேமிக்கப்பட்டது! ✅'),
+        backgroundColor: Colors.green,
+      ),
     );
 
     setState(() {
@@ -259,54 +278,3 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.green.shade800, width: 3),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          literInput.isEmpty ? '0.00' : literInput,
-                          style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold, letterSpacing: 2),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 3,
-                        childAspectRatio: 1.5,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        children: [
-                          ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'].map((val) => ElevatedButton(
-                                onPressed: () => _onKeypadPress(val),
-                                style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, textStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                                child: Text(val),
-                              )),
-                          ElevatedButton(
-                            onPressed: () => _onKeypadPress('DEL'),
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
-                            child: const Icon(Icons.backspace),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => _onKeypadPress('C'),
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white, textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            child: const Text('C'),
-                          ),
-                          const SizedBox(),
-                          ElevatedButton(
-                            onPressed: _saveAndSendSMS,
-                            style: ElevatedButton.styleFrom(backgroundColor: Colors.green[800], foregroundColor: Colors.white),
-                            child: const Icon(Icons.check, size: 30),
-                          ),
-                        ],
-                      ),
-                    ]
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
