@@ -31,6 +31,9 @@ jobs:
       - name: Create Android platform files
         run: flutter create --platforms=android .
 
+      - name: Generate App Launcher Icon
+        run: dart run flutter_launcher_icons
+
       - name: Fix JVM target compatibility
         run: |
           if [ -f "android/build.gradle.kts" ]; then
