@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "174500061006",
+    "project_id": "vrp-milk-shop-6efbc",
+    "storage_bucket": "vrp-milk-shop-6efbc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:174500061006:android:d5aa3478a074a525f9081f",
+        "android_client_info": {
+          "package_name": "com.vrp.milkshop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBi77w2UIayLGYdumu1J3DIOYL-SehS5-U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
