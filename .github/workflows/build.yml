@@ -34,9 +34,11 @@ jobs:
       - name: Generate App Launcher Icon
         run: dart run flutter_launcher_icons
 
-      - name: Fix Gradle JVM & NDK
+      - name: Fix Gradle JVM, NDK & minSdk
         run: |
           if [ -f "android/app/build.gradle" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
             sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle
             sed -i 's/JavaVersion.VERSION_11/JavaVersion.VERSION_1_8/g' android/app/build.gradle
             sed -i 's/jvmTarget = JavaVersion.VERSION_11/jvmTarget = "1.8"/g' android/app/build.gradle
