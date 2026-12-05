@@ -22,7 +22,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.29.0'
+          flutter-version: '3.27.4'
           channel: 'stable'
 
       - name: Install dependencies
@@ -36,25 +36,27 @@ jobs:
 
       - name: Fix Gradle Repositories, JVM & NDK
         run: |
-          if [ -f "android/settings.gradle.kts" ]; then
-            sed -i 's/gradlePluginPortal()/mavenCentral()\n        google()\n        gradlePluginPortal()/' android/settings.gradle.kts
+          if [ -f "android/app/build.gradle" ]; then
+            sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle
           fi
 
-          if [ -f "android/app/build.gradle.kts" ]; then
-            sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle.kts
-          fi
-
-          if [ -f "android/build.gradle.kts" ]; then
-            cat << 'EOF' >> android/build.gradle.kts
+          if [ -f "android/build.gradle" ]; then
+            cat << 'EOF' >> android/build.gradle
 
           subprojects {
-              tasks.withType<JavaCompile>().configureEach {
-                  sourceCompatibility = "11"
-                  targetCompatibility = "11"
-              }
-              tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-                  compilerOptions {
-                      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+              afterEvaluate { project ->
+                  if (project.hasProperty("android")) {
+                      project.android {
+                          compileOptions {
+                              sourceCompatibility JavaVersion.VERSION_11
+                              targetCompatibility JavaVersion.VERSION_11
+                          }
+                      }
+                  }
+                  project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                      kotlinOptions {
+                          jvmTarget = "11"
+                      }
                   }
               }
           }
