@@ -2,9 +2,7 @@ name: Build Labour APK
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -30,11 +28,25 @@ jobs:
         run: flutter pub get
 
       - name: Create Android platform files
-        run: flutter create --platforms=android --org com.vrp.milkshop .
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android .
+          fi
 
       - name: Auto-fix AndroidManifest package error
         run: |
-          sed -i 's/package="com.vrp.milkshop"//g' android/app/src/main/AndroidManifest.xml
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            sed -i 's/package="[^"]*"//g' "$MANIFEST"
+          fi
+
+      - name: Fix telephony namespace error
+        run: |
+          TELEPHONY_DIR=$(find ~/.pub-cache/hosted/pub.dev/ -maxdepth 1 -name "telephony-*" | head -n 1)
+          if [ -d "$TELEPHONY_DIR" ]; then
+            sed -i 's/android {/android {\n    namespace "com.shounakmulay.telephony"/' "$TELEPHONY_DIR/android/build.gradle"
+            sed -i 's/package="[^"]*"//g' "$TELEPHONY_DIR/android/src/main/AndroidManifest.xml"
+          fi
 
       - name: Build APK
         run: flutter build apk --release
@@ -42,5 +54,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: release-apk
+          name: app-release
           path: build/app/outputs/flutter-apk/app-release.apk
