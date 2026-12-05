@@ -56,9 +56,10 @@ jobs:
           EOF
           fi
 
-      - name: Add Android Permissions for SMS & Internet
+      - name: Fix AndroidManifest & Add Permissions
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/package="com.vrp.milkshop"//g' $MANIFEST
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.SEND_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_SMS"/>\n    <uses-permission android:name="android.permission.READ_SMS"/>\n    <application|' $MANIFEST
 
       - name: Setup Firebase google-services.json (if present in root)
