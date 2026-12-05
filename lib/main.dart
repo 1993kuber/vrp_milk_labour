@@ -13,7 +13,6 @@ void main() async {
 
 class VRPLabourApp extends StatelessWidget {
   const VRPLabourApp({super.key});
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -27,7 +26,6 @@ class VRPLabourApp extends StatelessWidget {
 
 class LabourHomeScreen extends StatefulWidget {
   const LabourHomeScreen({super.key});
-
   @override
   State<LabourHomeScreen> createState() => _LabourHomeScreenState();
 }
@@ -35,12 +33,9 @@ class LabourHomeScreen extends StatefulWidget {
 class _LabourHomeScreenState extends State<LabourHomeScreen> {
   final Telephony telephony = Telephony.instance;
   final List<String> labours = ['வெற்றி', 'கணேசமூர்த்தி', 'அஜித்', 'அழகு'];
-  String? selectedLabour;
-  String? activeCustomerId;
+  String? selectedLabour, activeCustomerId;
   Map<String, dynamic>? activeCustomerData;
-  bool isExpanded = false;
-  bool isSaving = false;
-
+  bool isExpanded = false, isSaving = false;
   String literInput = '';
 
   String get todayDate => DateFormat('yyyy-MM-dd').format(DateTime.now());
@@ -49,129 +44,66 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _requestPermission();
+    Permission.sms.request();
   }
 
-  Future<void> _requestPermission() async {
-    await Permission.sms.request();
-  }
-
-  double _parseRate(dynamic rawRate) {
-    if (rawRate is num) return rawRate.toDouble();
-    if (rawRate is String) return double.tryParse(rawRate) ?? 0.0;
-    return 0.0;
-  }
-
-  double _currentLiters() {
-    final normalized = literInput.startsWith('.') ? '0$literInput' : literInput;
-    return double.tryParse(normalized) ?? 0.0;
-  }
+  double _parseRate(dynamic r) => r is num ? r.toDouble() : (double.tryParse(r?.toString() ?? '') ?? 0.0);
+  double _currentLiters() => double.tryParse(literInput.startsWith('.') ? '0$literInput' : literInput) ?? 0.0;
 
   void _onKeypadPress(String val) {
     setState(() {
-      if (val == 'C') {
-        literInput = '';
-      } else if (val == 'DEL') {
-        if (literInput.isNotEmpty) {
-          literInput = literInput.substring(0, literInput.length - 1);
-        }
-      } else if (val == '.') {
-        if (literInput.contains('.')) return;
-        literInput = literInput.isEmpty ? '0.' : '$literInput.';
-      } else {
-        if (literInput == '0') literInput = '';
-        literInput += val;
-      }
+      if (val == 'C') literInput = '';
+      else if (val == 'DEL' && literInput.isNotEmpty) literInput = literInput.substring(0, literInput.length - 1);
+      else if (val == '.' && !literInput.contains('.')) literInput = literInput.isEmpty ? '0.' : '$literInput.';
+      else if (val != '.' && val != 'DEL') literInput = (literInput == '0' ? '' : literInput) + val;
     });
   }
 
   Future<void> _saveAndSendSms() async {
     final liters = _currentLiters();
     if (selectedLabour == null || activeCustomerId == null || activeCustomerData == null || liters <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('வேலையாள், கஸ்டமர் மற்றும் சரியான லிட்டர் அளவைத் தேர்ந்தெடுக்கவும்')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('வேலையாள், கஸ்டமர் மற்றும் லிட்டரைத் தேர்ந்தெடுக்கவும்')));
       return;
     }
-
     setState(() => isSaving = true);
-
     try {
-      final customerName = activeCustomerData!['name']?.toString() ?? 'Customer';
+      final name = activeCustomerData!['name']?.toString() ?? 'Customer';
       final phone = activeCustomerData!['phone']?.toString() ?? '';
       final rate = _parseRate(activeCustomerData!['rate']);
       final amount = liters * rate;
 
       await FirebaseFirestore.instance.collection('milk_entries').add({
-        'customerId': activeCustomerId,
-        'customerName': customerName,
-        'phone': phone,
-        'labour': selectedLabour,
-        'date': todayDate,
-        'session': session,
-        'liters': liters,
-        'rate': rate,
-        'amount': amount,
-        'timestamp': FieldValue.serverTimestamp(),
+        'customerId': activeCustomerId, 'customerName': name, 'phone': phone,
+        'labour': selectedLabour, 'date': todayDate, 'session': session,
+        'liters': liters, 'rate': rate, 'amount': amount, 'timestamp': FieldValue.serverTimestamp(),
       });
 
       if (phone.isNotEmpty) {
-        final msg = 'VRP Milk Shop: $todayDate ($session) பால்: ${liters.toStringAsFixed(2)} L, தொகை: Rs.${amount.toStringAsFixed(2)}. நன்றி!';
         try {
-          await telephony.sendSms(to: phone, message: msg);
+          await telephony.sendSms(to: phone, message: 'VRP Milk Shop: $todayDate ($session) பால்: ${liters.toStringAsFixed(2)} L, தொகை: Rs.${amount.toStringAsFixed(2)}. நன்றி!');
         } catch (_) {}
       }
-
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$customerName - ${liters}L பதிவு செய்யப்பட்டது!'), backgroundColor: Colors.green),
-      );
-
-      setState(() {
-        literInput = '';
-        activeCustomerId = null;
-        activeCustomerData = null;
-        isExpanded = false;
-      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name - ${liters}L பதிவு செய்யப்பட்டது!'), backgroundColor: Colors.green));
+      setState(() { literInput = ''; activeCustomerId = null; activeCustomerData = null; isExpanded = false; });
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('பிழை: $e'), backgroundColor: Colors.red),
-      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('பிழை: $e'), backgroundColor: Colors.red));
     } finally {
       if (mounted) setState(() => isSaving = false);
     }
   }
 
-  Widget _buildSaveButtonChild() {
-    if (isSaving) {
-      return const SizedBox(
-        height: 20,
-        width: 20,
-        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-      );
-    }
-    return const Text('சேமி & SMS அனுப்பு', style: TextStyle(fontSize: 16));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('VRP Milk ($todayDate - $session)'),
-        backgroundColor: Colors.green.shade700,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: Text('VRP Milk ($todayDate - $session)'), backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12.0),
+            padding: const EdgeInsets.all(12),
             child: DropdownButtonFormField<String>(
               value: selectedLabour,
-              decoration: const InputDecoration(
-                labelText: 'வேலையாள் பெயர் (Labour)',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'வேலையாள் பெயர்', border: OutlineInputBorder()),
               items: labours.map((l) => DropdownMenuItem(value: l, child: Text(l))).toList(),
               onChanged: (val) => setState(() => selectedLabour = val),
             ),
@@ -180,37 +112,24 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('customers').snapshots(),
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(child: Text('பிழை: ${snapshot.error}'));
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+                if (snapshot.hasError) return Center(child: Text('பிழை: ${snapshot.error}'));
+                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                 final docs = snapshot.data!.docs;
-                if (docs.isEmpty) {
-                  return const Center(child: Text('கஸ்டமர்கள் யாரும் இல்லை'));
-                }
+                if (docs.isEmpty) return const Center(child: Text('கஸ்டமர்கள் யாரும் இல்லை'));
                 return ListView.builder(
                   itemCount: docs.length,
-                  itemBuilder: (context, index) {
-                    final doc = docs[index];
+                  itemBuilder: (context, i) {
+                    final doc = docs[i];
                     final data = doc.data() as Map<String, dynamic>;
-                    final isSelected = doc.id == activeCustomerId;
+                    final isSel = doc.id == activeCustomerId;
                     return Card(
-                      color: isSelected ? Colors.green.shade100 : null,
+                      color: isSel ? Colors.green.shade100 : null,
                       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       child: ListTile(
                         title: Text(data['name']?.toString() ?? 'பெயர் இல்லை', style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text('போன்: ${data['phone'] ?? '-'} | விலை: ₹${_parseRate(data['rate'])}'),
-                        trailing: isSelected ? const Icon(Icons.check_circle, color: Colors.green) : null,
-                        onTap: () {
-                          setState(() {
-                            activeCustomerId = doc.id;
-                            activeCustomerData = data;
-                            isExpanded = true;
-                            literInput = '';
-                          });
-                        },
+                        trailing: isSel ? const Icon(Icons.check_circle, color: Colors.green) : null,
+                        onTap: () => setState(() { activeCustomerId = doc.id; activeCustomerData = data; isExpanded = true; literInput = ''; }),
                       ),
                     );
                   },
@@ -221,51 +140,44 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
           if (isExpanded && activeCustomerData != null)
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                border: Border(top: BorderSide(color: Colors.grey.shade400)),
-              ),
+              color: Colors.grey.shade100,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        '${activeCustomerData!['name']} : ${literInput.isEmpty ? "0" : literInput} L',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        '₹${(_currentLiters() * _parseRate(activeCustomerData!['rate'])).toStringAsFixed(2)}',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green),
-                      ),
+                      Text('${activeCustomerData!['name']} : ${literInput.isEmpty ? "0" : literInput} L', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text('₹${(_currentLiters() * _parseRate(activeCustomerData!['rate'])).toStringAsFixed(2)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green)),
                     ],
                   ),
                   const SizedBox(height: 8),
                   GridView.count(
-                    shrinkWrap: true,
-                    crossAxisCount: 3,
-                    childAspectRatio: 2.5,
-                    mainAxisSpacing: 6,
-                    crossAxisSpacing: 6,
+                    shrinkWrap: true, crossAxisCount: 3, childAspectRatio: 2.5, mainAxisSpacing: 6, crossAxisSpacing: 6,
                     physics: const NeverScrollableScrollPhysics(),
                     children: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'DEL']
-                        .map((key) => ElevatedButton(
-                              onPressed: () => _onKeypadPress(key),
-                              child: Text(key, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            ))
-                        .toList(),
+                        .map((k) => ElevatedButton(onPressed: () => _onKeypadPress(k), child: Text(k, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))).toList(),
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _onKeypadPress('C'),
-                          child: const Text('Clear'),
-                        ),
-                      ),
+                      Expanded(child: OutlinedButton(onPressed: () => _onKeypadPress('C'), child: const Text('Clear'))),
                       const SizedBox(width: 8),
                       Expanded(
                         flex: 2,
                         child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                          onPressed: isSaving ? null : _saveAndSendSms,
+                          child: isSaving ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('சேமி & SMS அனுப்பு', style: TextStyle(fontSize: 16)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
