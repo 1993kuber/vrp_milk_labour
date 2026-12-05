@@ -143,6 +143,17 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
     }
   }
 
+  Widget _buildSaveButtonChild() {
+    if (isSaving) {
+      return const SizedBox(
+        height: 20,
+        width: 20,
+        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+      );
+    }
+    return const Text('சேமி & SMS அனுப்பு', style: TextStyle(fontSize: 16));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -258,6 +269,3 @@ class _LabourHomeScreenState extends State<LabourHomeScreen> {
                       Expanded(
                         flex: 2,
                         child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
-                          onPressed: isSaving ? null : _saveAndSendSms,
-                          child: isSaving
