@@ -34,7 +34,7 @@ jobs:
       - name: Generate App Launcher Icon
         run: dart run flutter_launcher_icons
 
-      - name: Fix Gradle Repositories, JVM & NDK
+      - name: Fix Gradle JVM & NDK
         run: |
           if [ -f "android/app/build.gradle" ]; then
             sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle
@@ -44,19 +44,13 @@ jobs:
             cat << 'EOF' >> android/build.gradle
 
           subprojects {
-              afterEvaluate { project ->
-                  if (project.hasProperty("android")) {
-                      project.android {
-                          compileOptions {
-                              sourceCompatibility JavaVersion.VERSION_11
-                              targetCompatibility JavaVersion.VERSION_11
-                          }
-                      }
-                  }
-                  project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-                      kotlinOptions {
-                          jvmTarget = "11"
-                      }
+              tasks.withType(JavaCompile).configureEach {
+                  sourceCompatibility = "11"
+                  targetCompatibility = "11"
+              }
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  kotlinOptions {
+                      jvmTarget = "11"
                   }
               }
           }
