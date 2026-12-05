@@ -34,6 +34,17 @@ jobs:
       - name: Generate App Launcher Icon
         run: dart run flutter_launcher_icons
 
+      - name: Setup Firebase & Google Services Plugin
+        run: |
+          if [ -f "google-services.json" ]; then
+            cp google-services.json android/app/google-services.json
+          fi
+
+          if [ -f "android/app/google-services.json" ]; then
+            sed -i 's/id "dev.flutter.flutter-plugin-loader" version "1.0.0"/id "dev.flutter.flutter-plugin-loader" version "1.0.0"\n    id "com.google.gms.google-services" version "4.4.2" apply false/' android/settings.gradle
+            sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle
+          fi
+
       - name: Fix Gradle JVM, NDK & minSdk
         run: |
           if [ -f "android/app/build.gradle" ]; then
@@ -63,12 +74,6 @@ jobs:
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/package="com.vrp.milkshop"//g' $MANIFEST
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.SEND_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_SMS"/>\n    <uses-permission android:name="android.permission.READ_SMS"/>\n    <application|' $MANIFEST
-
-      - name: Setup Firebase google-services.json (if present in root)
-        run: |
-          if [ -f "google-services.json" ]; then
-            cp google-services.json android/app/google-services.json
-          fi
 
       - name: Build APK
         run: flutter build apk --release
