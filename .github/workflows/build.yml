@@ -34,8 +34,12 @@ jobs:
       - name: Generate App Launcher Icon
         run: dart run flutter_launcher_icons
 
-      - name: Fix JVM target compatibility & NDK
+      - name: Fix Gradle Repositories, JVM & NDK
         run: |
+          if [ -f "android/settings.gradle.kts" ]; then
+            sed -i 's/gradlePluginPortal()/mavenCentral()\n        google()\n        gradlePluginPortal()/' android/settings.gradle.kts
+          fi
+
           if [ -f "android/app/build.gradle.kts" ]; then
             sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle.kts
           fi
