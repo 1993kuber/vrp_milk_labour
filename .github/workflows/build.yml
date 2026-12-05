@@ -2,7 +2,7 @@ name: Build Labour APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -11,12 +11,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
-          distribution: 'temurin'
+          distribution: 'zulu'
           java-version: '17'
 
       - name: Set up Flutter
@@ -28,25 +28,7 @@ jobs:
         run: flutter pub get
 
       - name: Create Android platform files
-        run: |
-          if [ ! -d "android" ]; then
-            flutter create --platforms=android .
-          fi
-
-      - name: Auto-fix AndroidManifest package error
-        run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
-            sed -i 's/package="[^"]*"//g' "$MANIFEST"
-          fi
-
-      - name: Fix telephony namespace error
-        run: |
-          TELEPHONY_DIR=$(find ~/.pub-cache/hosted/pub.dev/ -maxdepth 1 -name "telephony-*" | head -n 1)
-          if [ -d "$TELEPHONY_DIR" ]; then
-            sed -i 's/android {/android {\n    namespace "com.shounakmulay.telephony"/' "$TELEPHONY_DIR/android/build.gradle"
-            sed -i 's/package="[^"]*"//g' "$TELEPHONY_DIR/android/src/main/AndroidManifest.xml"
-          fi
+        run: flutter create --platforms=android .
 
       - name: Build APK
         run: flutter build apk --release
